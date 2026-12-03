@@ -13,6 +13,9 @@ interface CartDao {
     @Query("SELECT * FROM cart_items")
     fun getAll(): Flow<List<CartEntity>>
 
+    @Query("SELECT * FROM cart_items ORDER BY productId")
+    suspend fun getItemsForCheckout(): List<CartEntity>
+
     @Query("SELECT * FROM cart_items WHERE productId = :productId")
     suspend fun getById(productId: Int): CartEntity?
 

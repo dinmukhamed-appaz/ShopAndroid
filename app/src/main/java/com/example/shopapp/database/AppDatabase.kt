@@ -17,6 +17,39 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cartDao(): CartDao
     abstract fun orderDao(): OrderDao
 
+    suspend fun checkout(): Long? {
+        val cart = cartDao()
+        val cartItems = cart.getItemsForCheckout()
+
+        if (cartItems.isEmpty()) {
+            return null
+        }
+
+        val orders = orderDao()
+        val orderId = orders.insertOrder(
+            OrderEntity(createdAtMillis = System.currentTimeMillis())
+        )
+
+        val orderItems = cartItems.map { item ->
+            val priceCents = item.price
+                .removePrefix("\$")
+                .toBigDecimal()
+                .movePointRight(2)
+                .longValueExact()
+
+            OrderItemEntity(
+                orderId = orderId,
+                productId = item.productId,
+                name = item.name,
+                unitPriceCents = priceCents,
+                quantity = item.quantity
+            )
+        }
+
+        orders.insertItems(orderItems)
+        cart.clear()
+        return orderId
+    }
     companion object {
         @Volatile
         private var instance: AppDatabase? = null
