@@ -24,6 +24,9 @@ import com.example.shopapp.ui.viewmodel.ProductDetailsViewModel
 import com.example.shopapp.ui.viewmodel.ProductsViewModel
 import com.example.shopapp.ui.viewmodel.SettingsViewModel
 import com.example.shopapp.ui.viewmodel.SettingsViewModelFactory
+import android.widget.Toast
+import com.example.shopapp.ui.screens.ReceiptScreen
+import com.example.shopapp.ui.viewmodel.ReceiptViewModel
 
 
 private object Routes {
@@ -31,6 +34,9 @@ private object Routes {
     const val DETAILS = "product_details/{productId}"
     const val CART = "cart"
     const val SETTINGS = "settings"
+    const val RECEIPT = "receipt/{orderId}"
+
+    fun receipt(orderId: Long) = "receipt/$orderId"
 
     fun details(productId: Int) = "product_details/$productId"
 }
@@ -87,6 +93,40 @@ fun ShopNavigation() {
                 viewModel = cartViewModel,
                 onBackClick = {
                     navController.popBackStack()
+                },
+                onOrderCreated = { orderId ->
+                    navController.navigate(Routes.receipt(orderId)) {
+                        popUpTo(Routes.CART) {
+                            inclusive = true
+                        }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Routes.RECEIPT,
+            arguments = listOf(
+                navArgument("orderId") {
+                    type = NavType.LongType
+                }
+            )
+        ) {
+            val receiptViewModel: ReceiptViewModel = viewModel()
+            val state by receiptViewModel.uiState.collectAsState()
+            val context = LocalContext.current
+
+            ReceiptScreen(
+                state = state,
+                onBackToShop = {
+                    navController.popBackStack(Routes.MAIN, inclusive = false)
+                },
+                onDownloadPdf = {
+                    Toast.makeText(
+                        context,
+                        "PDF export is not available yet",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             )
         }
