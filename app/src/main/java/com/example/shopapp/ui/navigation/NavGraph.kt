@@ -27,6 +27,15 @@ import com.example.shopapp.ui.viewmodel.SettingsViewModelFactory
 import android.widget.Toast
 import com.example.shopapp.ui.screens.ReceiptScreen
 import com.example.shopapp.ui.viewmodel.ReceiptViewModel
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.shopapp.model.Receipt
+import com.example.shopapp.ui.viewmodel.PdfExportViewModel
+import com.example.shopapp.ui.viewmodel.PdfSaveState
 
 
 private object Routes {
@@ -116,17 +125,40 @@ fun ShopNavigation() {
             val state by receiptViewModel.uiState.collectAsState()
             val context = LocalContext.current
 
+            val pdfViewModel: PdfExportViewModel = viewModel()
+            val pdfState by pdfViewModel.state.collectAsState()
+            var pendingReceipt by remember { mutableStateOf<Receipt?>(null) }
+
+            val saveLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/pdf")
+            ) { uri: Uri? ->
+                pendingReceipt?.let {
+                    pdfViewModel.onLocationChosen(uri, it, context.contentResolver)
+                }
+            }
+
+            LaunchedEffect(pdfState) {
+                when (val s = pdfState) {
+                    is PdfSaveState.Success -> {
+                        Toast.makeText(context, "PDF saved", Toast.LENGTH_SHORT).show()
+                        pdfViewModel.onMessageShown()
+                    }
+                    is PdfSaveState.Error -> {
+                        Toast.makeText(context, "Error: ${s.message}", Toast.LENGTH_LONG).show()
+                        pdfViewModel.onMessageShown()
+                    }
+                    else -> Unit
+                }
+            }
+
             ReceiptScreen(
                 state = state,
                 onBackToShop = {
                     navController.popBackStack(Routes.MAIN, inclusive = false)
                 },
-                onDownloadPdf = {
-                    Toast.makeText(
-                        context,
-                        "PDF export is not available yet",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                onDownloadPdf = { receipt ->
+                    pendingReceipt = receipt
+                    saveLauncher.launch("Wearify-${receipt.orderId}.pdf")
                 }
             )
         }
