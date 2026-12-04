@@ -39,13 +39,30 @@ object ReceiptPdfGenerator {
     fun write(receipt: Receipt, out: OutputStream) {
         val document = PdfDocument()
         try {
-            val page = document.startPage(
-                PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
-            )
-            val canvas = page.canvas
+            var pageNumber = 1
+            var page = document.startPage(pageInfo(pageNumber))
+            var canvas = page.canvas
             var y = drawHeader(canvas, receipt)
             y = drawTableHeader(canvas, y)
-            receipt.items.forEach { y = drawRow(canvas, it, y) }
+
+            for (item in receipt.items) {
+                if (y + ROW_HEIGHT > PAGE_HEIGHT - MARGIN) {
+                    document.finishPage(page)
+                    pageNumber++
+                    page = document.startPage(pageInfo(pageNumber))
+                    canvas = page.canvas
+                    y = drawTableHeader(canvas, MARGIN + 20f)
+                }
+                y = drawRow(canvas, item, y)
+            }
+
+            if (y + 40f > PAGE_HEIGHT - MARGIN) {
+                document.finishPage(page)
+                pageNumber++
+                page = document.startPage(pageInfo(pageNumber))
+                canvas = page.canvas
+                y = MARGIN + 20f
+            }
             drawTotal(canvas, receipt, y)
             document.finishPage(page)
 
@@ -54,6 +71,9 @@ object ReceiptPdfGenerator {
             document.close()
         }
     }
+
+    private fun pageInfo(number: Int) =
+        PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, number).create()
 
     private fun drawHeader(canvas: Canvas, receipt: Receipt): Float {
         val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
