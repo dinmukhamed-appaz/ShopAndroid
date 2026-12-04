@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class CartUiState(
@@ -48,8 +48,31 @@ class CartViewModel : ViewModel() {
         viewModelScope.launch { CartRepository.remove(productId) }
     }
 
-    fun onCheckout() {
-        viewModelScope.launch { CartRepository.clear() }
+    private var checkoutInProgress = false
+
+    fun onCheckout(
+        onOrderCreated: (Long) -> Unit,
+        onError: () -> Unit
+    ) {
+        if (checkoutInProgress) return
+        checkoutInProgress = true
+
+        viewModelScope.launch {
+            val orderId = try {
+                CartRepository.checkout()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError()
+                null
+            } finally {
+                checkoutInProgress = false
+            }
+
+            if (orderId != null) {
+                onOrderCreated(orderId)
+            }
+        }
     }
 
     fun onAddToCart(product: Product) {

@@ -28,14 +28,18 @@ import com.example.shopapp.ui.components.EmptyCart
 import com.example.shopapp.ui.theme.extra
 import com.example.shopapp.ui.theme.spacing
 import com.example.shopapp.ui.viewmodel.CartViewModel
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CartScreen(
     viewModel: CartViewModel,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onOrderCreated: (Long) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -62,7 +66,18 @@ fun CartScreen(
                 CartSummary(
                     totalPrice = uiState.totalPrice,
                     totalCount = uiState.totalCount,
-                    onCheckoutClick = viewModel::onCheckout
+                    onCheckoutClick = {
+                        viewModel.onCheckout(
+                            onOrderCreated = onOrderCreated,
+                            onError = {
+                                Toast.makeText(
+                                    context,
+                                    "Could not complete checkout",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
                 )
             }
         }
